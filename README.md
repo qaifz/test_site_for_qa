@@ -30,13 +30,6 @@ uvicorn server:app --reload --host 0.0.0.0 --port 8000
 локально: http://127.0.0.1:8000
 в локальной сети (например, через Radmin): http://<ваш-ip>:8000
 
-### 6. Структура проекта
-test_site_for_qa/
-├── server.py          # backend на FastAPI
-├── requirements.txt   # зависимости
-├── data/              # хранение users.json
-└── public/            # фронтенд (index.html, profile.html, calculator.html)
-
 
 ----------------------------------------------------------------------------
 
