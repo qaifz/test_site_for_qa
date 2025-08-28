@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Калькулятор</title>
+    <style>
+        :root{
+            --bg:#0f172a; --panel:#0b1020; --text:#e5e7eb; --muted:#94a3b8;
+            --border:#1f2937; --ok:#10b981; --err:#ef4444; --indigo:#6366f1; --violet:#8b5cf6;
+        }
+        *{box-sizing:border-box} html,body{height:100%}
+        body{margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,Arial;
+            color:var(--text); background:radial-gradient(1100px 600px at 10% 0%, #111827 0, #0b1221 50%, #070b14 100%);
+            display:grid; place-items:center; padding:24px;}
+        .card{width:min(600px,100%); background:#0b1020cc; border:1px solid var(--border); border-radius:18px; padding:24px;
+            box-shadow:0 10px 30px rgba(0,0,0,.35); backdrop-filter: blur(10px);}
+        h1{margin:0 0 6px; font-size:24px}
+        p.sub{margin:0 0 14px; color:var(--muted)}
+        .grid{display:grid; gap:14px}
+        .field{}
+        .label{font-size:14px; color:var(--muted); margin-bottom:6px}
+        input{width:100%; background:#0b1221; color:var(--text); border:1px solid var(--border); border-radius:12px;
+            padding:14px; font-size:16px; outline:none}
+        input::placeholder{color:#64748b}
+        button{border:none; border-radius:12px; padding:12px 16px; font-size:15px; font-weight:600; color:white; cursor:pointer;
+            background:linear-gradient(135deg, var(--indigo), var(--violet)); box-shadow:0 8px 20px rgba(99,102,241,.35)}
+        button:disabled{opacity:.5; cursor:not-allowed; box-shadow:none}
+        .row{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+        .panel{margin-top:16px; padding:12px; border:1px dashed var(--border); border-radius:12px; font-size:14px}
+        .actions{display:flex; gap:10px; flex-wrap:wrap}
+        .danger{background:linear-gradient(135deg,#ef4444,#b91c1c)}
+    </style>
+</head>
+<body>
+<main class="card">
+    <h1>Калькулятор</h1>
+    <p class="sub">Страница доступна после авторизации. Введите два числа — получим их сумму.</p>
+
+    <section class="grid">
+        <div class="row">
+            <div class="field">
+                <div class="label">Число A</div>
+                <input id="a" inputmode="decimal" placeholder="например: 12.5"/>
+            </div>
+            <div class="field">
+                <div class="label">Число B</div>
+                <input id="b" inputmode="decimal" placeholder="например: 7,3"/>
+            </div>
+        </div>
+        <div class="actions">
+            <button id="sumBtn" disabled>Сложить</button>
+            <button id="backBtn">Профиль</button>
+            <button id="logoutBtn" class="danger">Выйти</button>
+        </div>
+        <div id="status" class="panel">Готов.</div>
+    </section>
+</main>
+
+<script>
+    const base = "";
+    const token = sessionStorage.getItem("accessToken");
+    const a = document.getElementById("a");
+    const b = document.getElementById("b");
+    const sumBtn = document.getElementById("sumBtn");
+    const statusBox = document.getElementById("status");
+    const backBtn = document.getElementById("backBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+
+    // защита страницы: если нет токена или он невалиден — уводим на главную
+    (async function guard(){
+        if(!token){ window.location.href="/"; return; }
+        try{
+            const r = await fetch(`${base}/api/me`, { headers: { Authorization: `Bearer ${token}` }});
+            if(!r.ok) throw 0;
+        }catch{
+            sessionStorage.removeItem("accessToken");
+            window.location.href="/";
+        }
+    })();
+
+    function parsePreview(v){
+    if(v == null) return NaN;
+    const s = String(v).replace(",", ".").trim();
+    if(s === "") return NaN;
+    return Number(s);
+    }
+
+    function refresh(){
+    const ok = Number.isFinite(parsePreview(a.value)) && Number.isFinite(parsePreview(b.value));
+    sumBtn.disabled = !ok;
+    }
+    a.addEventListener("input", refresh);
+    b.addEventListener("input", refresh);
+
+    sumBtn.addEventListener("click", async () => {
+    statusBox.textContent = "Считаем на сервере…";
+    try{
+    const r = await fetch(`${base}/api/sum`, {
+    method: "POST",
+    headers: { "Content-Type":"application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ a: a.value, b: b.value })
+    });
+    const data = await r.json();
+    if(!r.ok) throw data;
+    statusBox.textContent = `A (${data.a}) + B (${data.b}) = ${data.result}`;
+    }catch(e){
+    const msg = e?.detail || e?.error || "UNKNOWN";
+    statusBox.textContent = `Ошибка: ${msg}`;
+    if (msg === "INVALID_TOKEN" || msg === "TOKEN_EXPIRED"){
+    sessionStorage.removeItem("accessToken");
+    setTimeout(()=> window.location.href="/", 800);
+    }
+    }
+    });
+
+    backBtn.addEventListener("click", () => window.location.href="/profile.html");
+    logoutBtn.addEventListener("click", () => { sessionStorage.removeItem("accessToken"); window.location.href="/"; });
+
+    refresh();
+</script>
+</body>
+</html>

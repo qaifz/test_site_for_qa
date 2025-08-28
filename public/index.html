@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Учебный сайт — авторизация и регистрация</title>
+    <style>
+        :root{
+            --bg:#0f172a; --panel:#0b1020; --text:#e5e7eb; --muted:#94a3b8;
+            --border:#1f2937; --ok:#10b981; --err:#ef4444;
+            --indigo:#6366f1; --violet:#8b5cf6; --weak:#f59e0b; --mid:#3b82f6; --strong:#10b981;
+        }
+        *{box-sizing:border-box} html,body{height:100%}
+        body{margin:0; font-family: system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,Arial;
+            color:var(--text); background:radial-gradient(1100px 600px at 10% 0%, #111827 0, #0b1221 50%, #070b14 100%);
+            display:grid; place-items:center; padding:24px;}
+        .card{width:min(580px,100%); background:#0b1020cc; border:1px solid var(--border);
+            border-radius:18px; padding:24px; box-shadow:0 10px 30px rgba(0,0,0,.35); backdrop-filter: blur(10px);}
+        h1{margin:0 0 6px; font-size:24px} p.sub{margin:0 0 14px; color:var(--muted); font-size:14px}
+        .tabs{display:flex; gap:8px; margin-bottom:12px}
+        .tab{flex:1; text-align:center; padding:10px; border-radius:10px; cursor:pointer; border:1px solid var(--border);}
+        .tab.active{background:linear-gradient(135deg,var(--indigo),var(--violet)); font-weight:600}
+        .grid{display:grid; gap:14px}
+        .field{ }
+        .label{display:flex; justify-content:space-between; font-size:14px; color:var(--muted); margin-bottom:6px}
+        input{width:100%; background:#0b1221; color:var(--text); border:1px solid var(--border); border-radius:12px;
+            padding:14px; font-size:16px; outline:none; transition:border-color .15s, box-shadow .15s;}
+        input::placeholder{color:#64748b} input:focus{border-color:#3b82f6; box-shadow:0 0 0 4px #1d4ed81f}
+        .msg{min-height:18px; font-size:12px; margin-top:6px}
+        .msg.err{color:var(--err)} .msg.ok{color:var(--ok)}
+        .pw-meter{display:flex; align-items:center; gap:10px; margin-top:6px}
+        .bar{flex:1; height:8px; border-radius:999px; background:#111827; border:1px solid #1f2937; overflow:hidden}
+        .fill{height:100%; width:0%; background:linear-gradient(90deg, var(--weak), var(--mid), var(--strong)); transition:width .2s}
+        .tag{font-size:12px; padding:2px 8px; border-radius:999px; border:1px solid #1f2937; color:#cbd5e1}
+        .tag.weak{border-color:var(--weak); color:var(--weak)}
+        .tag.mid{border-color:var(--mid); color:var(--mid)}
+        .tag.strong{border-color:var(--strong); color:var(--strong)}
+        button{width:100%; border:none; border-radius:12px; padding:14px; font-size:16px; font-weight:600; color:white; cursor:pointer;
+            background:linear-gradient(135deg, var(--indigo), var(--violet)); box-shadow:0 8px 20px rgba(99,102,241,.35);
+            transition:transform .05s, opacity .2s}
+        button:active{transform:translateY(1px)} button:disabled{opacity:.45; cursor:not-allowed; box-shadow:none; background:linear-gradient(135deg, #334155, #1f2937)}
+        .row{display:flex; gap:12px; align-items:center; justify-content:space-between; margin-top:10px}
+        .hint{font-size:12px; color:#94a3b8}
+        .panel{margin-top:16px; padding:12px; border:1px dashed var(--border); border-radius:12px; font-size:14px}
+        .k{color:#a5b4fc}
+    </style>
+</head>
+<body>
+<main class="card">
+    <h1>Учебный сайт</h1>
+    <p class="sub">Регистрация и вход с реальным API (JWT). После входа — запрос профиля.</p>
+
+    <div class="tabs">
+        <div class="tab active" data-tab="login">Войти</div>
+        <div class="tab" data-tab="register">Регистрация</div>
+    </div>
+
+    <!-- LOGIN -->
+    <section id="login" class="grid">
+        <div class="field">
+            <div class="label"><label for="loginLogin">Логин</label></div>
+            <input id="loginLogin" placeholder="+7XXXXXXXXXX или user@example.com" autocomplete="username"/>
+            <div id="loginLoginMsg" class="msg"></div>
+        </div>
+        <div class="field">
+            <div class="label"><label for="loginPassword">Пароль</label></div>
+            <input id="loginPassword" type="password" placeholder="6–20 символов" autocomplete="current-password"/>
+            <div id="loginPwMsg" class="msg"></div>
+        </div>
+        <button id="loginBtn" disabled>Войти</button>
+        <div id="loginResult" class="panel"></div>
+    </section>
+
+    <!-- REGISTER -->
+    <section id="register" class="grid" style="display:none">
+        <div class="field">
+            <div class="label"><label for="regName">Имя (необязательно)</label></div>
+            <input id="regName" placeholder="Например, Алексей"/>
+        </div>
+        <div class="field">
+            <div class="label"><label for="regLogin">Логин</label></div>
+            <input id="regLogin" placeholder="+7XXXXXXXXXX или user@example.com" autocomplete="username"/>
+            <div id="regLoginMsg" class="msg"></div>
+        </div>
+        <div class="field">
+            <div class="label"><label for="regPassword">Пароль</label></div>
+            <input id="regPassword" type="password" placeholder="6–20 символов" autocomplete="new-password"/>
+            <div id="regPwMsg" class="msg"></div>
+            <div class="pw-meter">
+                <div class="bar"><div id="regPwFill" class="fill"></div></div>
+                <span id="regPwTag" class="tag">—</span>
+            </div>
+            <div class="hint">Длина 6–20. Должен содержать хотя бы одну цифру, букву или иной символ (не только пробелы).</div>
+        </div>
+        <button id="regBtn" disabled>Зарегистрироваться</button>
+        <div id="regResult" class="panel"></div>
+    </section>
+
+    <!-- PROFILE -->
+    <section id="meSection" class="grid" style="display:none; margin-top:16px">
+        <button id="loadMeBtn">Загрузить профиль</button>
+        <div id="meResult" class="panel"></div>
+    </section>
+</main>
+
+<script>
+    const base = ""; // тот же origin, т.к. фронтенд раздаёт Express (иначе: "http://localhost:4000")
+    // простые валидаторы (как на бэке)
+    const isValidPhonePlus7 = (v) => /^\+7\d{10}$/.test(v);
+    const isValidEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+    function validateLogin(v){
+        if(!v || !v.trim()) return {ok:false, msg:"Поле обязателно для заполнения."};
+        if(isValidPhonePlus7(v) || isValidEmail(v)) return {ok:true, msg:""};
+        return {ok:false, msg:"Введите номер +7XXXXXXXXXX или корректный e-mail."};
+    }
+    function validatePassword(v){
+        if(!v) return {ok:false, msg:"Поле обязательно для заполнения."};
+        if(!/\S/.test(v)) return {ok:false, msg:"Пароль не может состоять только из пробелов."};
+        if(v.length < 6) return {ok:false, msg:"Длина пароля должна быть не меньше 6 символов."};
+        if(v.length > 20) return {ok:false, msg:"Длина пароля не должна превышать 20 символов."};
+        const hasLetter = /[A-Za-zА-Яа-яЁё]/.test(v);
+        const hasDigit = /\d/.test(v);
+        const hasOther = /[^A-Za-zА-Яа-яЁё0-9\s]/.test(v);
+        if(!(hasLetter || hasDigit || hasOther)) return {ok:false, msg:"Пароль должен содержать цифру, букву или иной символ."};
+        return {ok:true, msg:""};
+    }
+    function strength(v){
+        const len = v.length;
+        const cats = (/[A-Za-zА-Яа-яЁё]/.test(v)?1:0)+(/\d/.test(v)?1:0)+(/[^A-Za-zА-Яа-яЁё0-9\s]/.test(v)?1:0);
+        if(len>=12 && cats===3) return {level:'strong', pct:100, label:'Сильный'};
+        if(len>=8 && cats>=2) return {level:'mid', pct:66, label:'Средний'};
+        if(len>=6) return {level:'weak', pct:33, label:'Слабый'};
+        return {level:'none', pct:0, label:'—'};
+    }
+
+    // tabs
+    const tabs = document.querySelectorAll(".tab");
+    const loginSec = document.getElementById("login");
+    const regSec = document.getElementById("register");
+    const meSec = document.getElementById("meSection");
+    tabs.forEach(t => t.addEventListener("click", () => {
+        tabs.forEach(x => x.classList.remove("active"));
+        t.classList.add("active");
+        const tab = t.dataset.tab;
+        loginSec.style.display = tab==="login" ? "" : "none";
+        regSec.style.display = tab==="register" ? "" : "none";
+    }));
+
+    // login elements
+    const loginLogin = document.getElementById("loginLogin");
+    const loginPassword = document.getElementById("loginPassword");
+    const loginLoginMsg = document.getElementById("loginLoginMsg");
+    const loginPwMsg = document.getElementById("loginPwMsg");
+    const loginBtn = document.getElementById("loginBtn");
+    const loginResult = document.getElementById("loginResult");
+
+    function refreshLoginState(){
+        const a = validateLogin(loginLogin.value);
+        const b = validatePassword(loginPassword.value);
+        loginLoginMsg.className = "msg " + (a.ok? "ok":"err");
+        loginLoginMsg.textContent = a.msg;
+        loginPwMsg.className = "msg " + (b.ok? "ok":"err");
+        loginPwMsg.textContent = b.msg;
+        loginBtn.disabled = !(a.ok && b.ok);
+    }
+    loginLogin.addEventListener("input", refreshLoginState);
+    loginPassword.addEventListener("input", refreshLoginState);
+
+    loginBtn.addEventListener("click", async () => {
+        loginResult.innerHTML = "⏳ Вход...";
+        try {
+            const r = await fetch(`${base}/api/login`, {
+                method: "POST",
+                headers: {"Content-Type":"application/json"},
+                body: JSON.stringify({ login: loginLogin.value.trim(), password: loginPassword.value })
+            });
+            const data = await r.json();
+            if (!r.ok) throw data;
+            sessionStorage.setItem("accessToken", data.accessToken);
+            loginResult.innerHTML = `✅ Успешно. Переход на профиль…`;
+            setTimeout(()=> window.location.href = "/profile.html", 400);
+            meSec.style.display = "";
+        } catch (e) {
+            loginResult.innerHTML = `❌ Ошибка входа: <b>${e?.detail || e?.error || "UNKNOWN"}</b>`;
+        }
+    });
+
+    // register elements
+    const regName = document.getElementById("regName");
+    const regLogin = document.getElementById("regLogin");
+    const regPassword = document.getElementById("regPassword");
+    const regLoginMsg = document.getElementById("regLoginMsg");
+    const regPwMsg = document.getElementById("regPwMsg");
+    const regPwFill = document.getElementById("regPwFill");
+    const regPwTag = document.getElementById("regPwTag");
+    const regBtn = document.getElementById("regBtn");
+    const regResult = document.getElementById("regResult");
+
+    function refreshPwMeter(v){
+        const s = strength(v);
+        regPwFill.style.width = s.pct + "%";
+        regPwTag.textContent = s.label;
+        regPwTag.className = "tag " + (s.level==="none" ? "" : s.level);
+    }
+    function refreshRegState(){
+        const a = validateLogin(regLogin.value);
+        const b = validatePassword(regPassword.value);
+        regLoginMsg.className = "msg " + (a.ok? "ok":"err");
+        regLoginMsg.textContent = a.msg;
+        regPwMsg.className = "msg " + (b.ok? "ok":"err");
+        regPwMsg.textContent = b.msg;
+        regBtn.disabled = !(a.ok && b.ok);
+        refreshPwMeter(regPassword.value);
+    }
+    regLogin.addEventListener("input", refreshRegState);
+    regPassword.addEventListener("input", refreshRegState);
+
+    regBtn.addEventListener("click", async () => {
+        regResult.innerHTML = "⏳ Регистрация...";
+        try {
+            const r = await fetch(`${base}/api/register`, {
+                method: "POST",
+                headers: {"Content-Type":"application/json"},
+                body: JSON.stringify({ login: regLogin.value.trim(), password: regPassword.value, name: regName.value })
+            });
+            const data = await r.json();
+            if (!r.ok) throw data;
+            sessionStorage.setItem("accessToken", data.accessToken);
+            regResult.innerHTML = `✅ Регистрация успешна. <span class="k">accessToken</span> сохранён. Теперь можно загрузить профиль.`;
+            meSec.style.display = "";
+        } catch (e) {
+            regResult.innerHTML = `❌ Ошибка регистрации: <b>${e?.detail || e?.error || "UNKNOWN"}</b>`;
+        }
+    });
+
+    // profile
+    const loadMeBtn = document.getElementById("loadMeBtn");
+    const meResult = document.getElementById("meResult");
+    loadMeBtn.addEventListener("click", async () => {
+        meResult.innerHTML = "⏳ Загружаем профиль...";
+        try {
+            const token = sessionStorage.getItem("accessToken");
+            const r = await fetch(`${base}/api/me`, { headers: { Authorization: `Bearer ${token || ""}` }});
+            const data = await r.json();
+            if (!r.ok) throw data;
+            meResult.innerHTML = `👤 Профиль:<br>id: <b>${data.id}</b><br>login: <b>${data.login}</b><br>name: <b>${data.name}</b><br>createdAt: <b>${data.createdAt}</b>`;
+        } catch (e) {
+            meResult.innerHTML = `❌ Ошибка: <b>${e?.error || "UNKNOWN"}</b>`;
+        }
+    });
+
+    // init
+    refreshLoginState();
+    refreshRegState();
+</script>
+</body>
+</html>

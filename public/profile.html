@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Профиль</title>
+    <style>
+        :root{
+            --bg:#0f172a; --panel:#0b1020; --text:#e5e7eb; --muted:#94a3b8;
+            --border:#1f2937; --ok:#10b981; --err:#ef4444; --indigo:#6366f1; --violet:#8b5cf6;
+        }
+        *{box-sizing:border-box} html,body{height:100%}
+        body{margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,Arial;
+            color:var(--text); background:radial-gradient(1100px 600px at 10% 0%, #111827 0, #0b1221 50%, #070b14 100%);
+            display:grid; place-items:center; padding:24px;}
+        .card{width:min(720px,100%); background:#0b1020cc; border:1px solid var(--border); border-radius:18px; padding:24px;
+            box-shadow:0 10px 30px rgba(0,0,0,.35); backdrop-filter: blur(10px);}
+        h1{margin:0 0 12px; font-size:24px}
+        .row{display:flex; gap:18px; align-items:flex-start; flex-wrap:wrap}
+        .avatar{
+            width:120px; height:120px; border-radius:999px; border:1px solid var(--border);
+            display:grid; place-items:center; background:#0b1221; font-size:40px; font-weight:700; color:#cbd5e1;
+            overflow:hidden;
+        }
+        .avatar img{width:100%; height:100%; object-fit:cover}
+        .field{margin-bottom:12px}
+        .label{font-size:13px; color:var(--muted); margin-bottom:6px}
+        input{width:100%; background:#0b1221; color:var(--text); border:1px solid var(--border); border-radius:12px;
+            padding:12px; font-size:16px; outline:none}
+        button{border:none; border-radius:12px; padding:12px 16px; font-size:15px; font-weight:600; color:white; cursor:pointer;
+            background:linear-gradient(135deg, var(--indigo), var(--violet)); box-shadow:0 8px 20px rgba(99,102,241,.35)}
+        .actions{display:flex; gap:10px; flex-wrap:wrap; margin-top:8px}
+        .panel{margin-top:16px; padding:12px; border:1px dashed var(--border); border-radius:12px; font-size:14px}
+        .muted{color:var(--muted)}
+        .danger{background:linear-gradient(135deg,#ef4444,#b91c1c)}
+    </style>
+</head>
+<body>
+<main class="card">
+    <h1>Профиль</h1>
+    <div class="row">
+        <div class="avatar" id="avatarBox"><span id="avatarInitials">?</span></div>
+        <div style="flex:1; min-width:260px">
+            <div class="field">
+                <div class="label">Логин</div>
+                <div id="loginText" class="muted">—</div>
+            </div>
+            <div class="field">
+                <div class="label">Имя</div>
+                <input id="nameInput" placeholder="Как к вам обращаться?"/>
+            </div>
+            <div class="field">
+                <div class="label">URL аватарки (необязательно)</div>
+                <input id="avatarInput" placeholder="https:// ..."/>
+            </div>
+            <div class="actions">
+                <button id="saveBtn">Сохранить</button>
+                <button id="logoutBtn" class="danger">Выйти</button>
+                <button id="backBtn">На главную</button>
+                <button id="calcBtn">Калькулятор</button>
+            </div>
+        </div>
+    </div>
+    <div class="panel" id="status">Загрузка…</div>
+</main>
+
+<script>
+    const base = ""; // тот же origin
+    const token = sessionStorage.getItem("accessToken");
+    const statusBox = document.getElementById("status");
+    const loginText = document.getElementById("loginText");
+    const nameInput = document.getElementById("nameInput");
+    const avatarInput = document.getElementById("avatarInput");
+    const avatarBox = document.getElementById("avatarBox");
+    const avatarInitials = document.getElementById("avatarInitials");
+    const saveBtn = document.getElementById("saveBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const backBtn = document.getElementById("backBtn");
+
+    if (!token) {
+        // нет токена — на главную
+        window.location.href = "/";
+    }
+
+    function initialsFromName(name, fallback) {
+        const n = (name || "").trim();
+        if (!n) return fallback || "?";
+        const parts = n.split(/\s+/).slice(0,2);
+        return parts.map(p => p[0]?.toUpperCase() || "").join("") || fallback || "?";
+    }
+
+    function renderAvatar(user){
+        avatarBox.innerHTML = "";
+        if (user.avatarUrl) {
+            const img = new Image();
+            img.onload = () => { avatarBox.innerHTML=""; avatarBox.appendChild(img); };
+            img.onerror = () => { avatarBox.innerHTML=""; avatarBox.appendChild(avatarInitials); avatarInitials.textContent = initialsFromName(user.name, "🙂"); };
+            img.src = user.avatarUrl;
+            img.alt = "Avatar";
+        } else {
+            avatarInitials.textContent = initialsFromName(user.name || user.login, "🙂");
+            avatarBox.appendChild(avatarInitials);
+        }
+    }
+
+    async function loadMe(){
+        statusBox.textContent = "Загрузка…";
+        try{
+            const r = await fetch(`${base}/api/me`, { headers: { Authorization: `Bearer ${token}` }});
+            const data = await r.json();
+            if(!r.ok) throw data;
+
+            loginText.textContent = data.login;
+            nameInput.value = data.name || "";
+            avatarInput.value = data.avatarUrl || "";
+            renderAvatar(data);
+
+            statusBox.textContent = `ID: ${data.id} • Создан: ${data.createdAt}`;
+        }catch(e){
+            statusBox.textContent = `Ошибка: ${e?.detail || e?.error || "UNKNOWN"}`;
+            if (e?.detail === "INVALID_TOKEN" || e?.detail === "TOKEN_EXPIRED") {
+                sessionStorage.removeItem("accessToken");
+                setTimeout(()=> window.location.href="/", 1200);
+            }
+        }
+    }
+
+    saveBtn.addEventListener("click", async () => {
+        statusBox.textContent = "Сохраняем…";
+        try{
+            const r = await fetch(`${base}/api/me`, {
+                method: "PUT",
+                headers: { "Content-Type":"application/json", Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ name: nameInput.value, avatarUrl: avatarInput.value })
+            });
+            const data = await r.json();
+            if(!r.ok) throw data;
+            renderAvatar(data);
+            statusBox.textContent = "✅ Сохранено";
+        }catch(e){
+            statusBox.textContent = `Ошибка сохранения: ${e?.detail || e?.error || "UNKNOWN"}`;
+        }
+    });
+
+    logoutBtn.addEventListener("click", () => {
+        sessionStorage.removeItem("accessToken");
+        window.location.href = "/";
+    });
+
+    backBtn.addEventListener("click", () => {
+        window.location.href = "/";
+    });
+
+    calcBtn.addEventListener("click", () => {
+        window.location.href = "/calculator.html";
+    });
+    loadMe();
+</script>
+</body>
+</html>
